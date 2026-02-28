@@ -21,6 +21,7 @@ func main() {
 	outputDir := flag.String("output", "results", "结果输出目录")
 	testMode := flag.Bool("test", false, "测试模式：仅测试两个示例URL")
 	proxyURL := flag.String("proxy", "", "代理地址 (例如: http://127.0.0.1:7897)")
+	searchEngine := flag.String("engine", "all", "搜索引擎: google, bing, all")
 	flag.Parse()
 
 	fmt.Println("=== Koishi WebUI 安全扫描器 ===")
@@ -50,17 +51,50 @@ func main() {
 		}
 		fmt.Printf("测试URL数量: %d\n\n", len(urls))
 	} else {
-		// 正常模式：从Google搜索获取URL
+		// 正常模式：从搜索引擎获取URL
 		fmt.Println("开始搜索全网的Koishi WebUI...")
-		searchConfig := scanner.DefaultGoogleSearchConfig()
-		searchConfig.MaxPages = *maxPages
-		searchConfig.ProxyURL = *proxyURL
 
-		searcher := scanner.NewGoogleSearcher(searchConfig)
-		var err error
-		urls, err = searcher.Search(ctx)
-		if err != nil {
-			log.Fatalf("搜索失败: %v", err)
+		urlSet := make(map[string]bool)
+
+		// Google搜索
+		if *searchEngine == "google" || *searchEngine == "all" {
+			fmt.Println("\n使用Google搜索引擎...")
+			googleConfig := scanner.DefaultGoogleSearchConfig()
+			googleConfig.MaxPages = *maxPages
+			googleConfig.ProxyURL = *proxyURL
+
+			googleSearcher := scanner.NewGoogleSearcher(googleConfig)
+			googleURLs, err := googleSearcher.Search(ctx)
+			if err != nil {
+				log.Printf("Google搜索失败: %v", err)
+			} else {
+				for _, u := range googleURLs {
+					urlSet[u] = true
+				}
+			}
+		}
+
+		// Bing搜索
+		if *searchEngine == "bing" || *searchEngine == "all" {
+			fmt.Println("\n使用Bing搜索引擎...")
+			bingConfig := scanner.DefaultBingSearchConfig()
+			bingConfig.MaxPages = *maxPages
+			bingConfig.ProxyURL = *proxyURL
+
+			bingSearcher := scanner.NewBingSearcher(bingConfig)
+			bingURLs, err := bingSearcher.Search(ctx)
+			if err != nil {
+				log.Printf("Bing搜索失败: %v", err)
+			} else {
+				for _, u := range bingURLs {
+					urlSet[u] = true
+				}
+			}
+		}
+
+		// 转换为切片
+		for u := range urlSet {
+			urls = append(urls, u)
 		}
 
 		fmt.Printf("\n搜索完成，共发现 %d 个潜在的Koishi WebUI\n\n", len(urls))
